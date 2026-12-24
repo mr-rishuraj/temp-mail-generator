@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { ArrowLeft, Code, FileText, MailOpen, Trash2 } from 'lucide-react';
 import { formatFullTimestamp } from '../utils/time';
 
 function buildSandboxedHtml(rawHtml) {
@@ -19,14 +18,15 @@ function buildSandboxedHtml(rawHtml) {
       body {
         margin: 0;
         padding: 16px;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
         font-size: 14px;
-        line-height: 1.6;
-        color: #0f172a;
+        line-height: 1.5;
+        color: #000000;
+        background: #ffffff;
         word-break: break-word;
       }
       img { max-width: 100%; height: auto; }
-      a { color: #4f46e5; }
+      a { color: #000000; text-decoration: underline; }
     </style>
   </head>
   <body>${clean}</body>
@@ -48,56 +48,47 @@ export default function EmailViewer({ email, onBack, onDeleteEmail, isDeletingEm
 
   if (!email) {
     return (
-      <div className="flex h-full min-h-[420px] flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white px-6 text-center shadow-sm">
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-          <MailOpen className="h-6 w-6" />
-        </div>
-        <p className="text-sm font-medium text-slate-700">No message selected</p>
-        <p className="mt-1 max-w-xs text-xs text-slate-500">
-          Choose an incoming email from your inbox to read its contents safely.
-        </p>
+      <div className="flex h-full min-h-[380px] items-center justify-center bg-white px-4 text-center text-sm text-neutral-500">
+        Select an email to read.
       </div>
     );
   }
 
   return (
-    <article className="flex h-full min-h-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-      {/* Top toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-3">
+    <article className="flex h-full min-h-[380px] flex-col bg-white">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-4 py-2.5">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+          className="rounded border border-neutral-300 bg-white px-2.5 py-1 text-xs text-black hover:bg-neutral-100 md:hidden"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Inbox
+          Back
         </button>
 
         <div className="ml-auto flex items-center gap-2">
           {hasHtml && hasText && (
-            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+            <div className="inline-flex overflow-hidden rounded border border-neutral-300 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('html')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                className={`px-2.5 py-1 ${
                   activeMode === 'html'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-black text-white'
+                    : 'bg-white text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                <Code className="h-3 w-3" />
                 HTML
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('text')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                className={`border-l border-neutral-300 px-2.5 py-1 ${
                   activeMode === 'text'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-black text-white'
+                    : 'bg-white text-neutral-700 hover:bg-neutral-100'
                 }`}
               >
-                <FileText className="h-3 w-3" />
                 Text
               </button>
             </div>
@@ -107,35 +98,32 @@ export default function EmailViewer({ email, onBack, onDeleteEmail, isDeletingEm
             type="button"
             onClick={() => onDeleteEmail(email.id)}
             disabled={isDeletingEmail}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
+            className="rounded border border-neutral-300 bg-white px-2.5 py-1 text-xs text-black hover:border-black hover:bg-neutral-100 disabled:opacity-40"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            {isDeletingEmail ? 'Deleting…' : 'Delete'}
+            {isDeletingEmail ? 'Deleting...' : 'Delete'}
           </button>
         </div>
       </div>
 
-      {/* Email metadata */}
-      <div className="border-b border-slate-100 px-5 py-4">
-        <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+      {/* Metadata */}
+      <div className="border-b border-neutral-200 px-4 py-3.5">
+        <h2 className="text-base font-semibold text-black">
           {email.subject || '(No Subject)'}
         </h2>
-        <div className="mt-2.5 flex flex-col gap-1 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5">
-            <p>
-              <span className="font-medium text-slate-400">From: </span>
-              <span className="font-medium text-slate-800">{email.from_address}</span>
-            </p>
-            <p>
-              <span className="font-medium text-slate-400">To: </span>
-              <span className="font-mono text-slate-700">{email.to_address}</span>
-            </p>
-          </div>
-          <span className="text-slate-400">{formatFullTimestamp(email.received_at)}</span>
+        <div className="mt-2 space-y-0.5 text-xs text-neutral-600">
+          <p>
+            <span className="text-neutral-500">From: </span>
+            <span className="text-black">{email.from_address}</span>
+          </p>
+          <p>
+            <span className="text-neutral-500">To: </span>
+            <span className="font-mono text-black">{email.to_address}</span>
+          </p>
+          <p className="text-neutral-500">{formatFullTimestamp(email.received_at)}</p>
         </div>
       </div>
 
-      {/* Email body */}
+      {/* Body */}
       <div className="flex-1 bg-white">
         {activeMode === 'html' && hasHtml ? (
           <iframe
@@ -143,10 +131,10 @@ export default function EmailViewer({ email, onBack, onDeleteEmail, isDeletingEm
             title={email.subject || 'Email content'}
             srcDoc={safeHtmlDoc}
             sandbox="allow-popups allow-popups-to-escape-sandbox"
-            className="h-full min-h-[340px] w-full border-0"
+            className="h-full min-h-[320px] w-full border-0"
           />
         ) : (
-          <pre className="whitespace-pre-wrap break-words p-5 font-sans text-sm leading-relaxed text-slate-800">
+          <pre className="whitespace-pre-wrap break-words p-4 font-sans text-sm leading-relaxed text-black">
             {email.text_body || '(Empty message body)'}
           </pre>
         )}

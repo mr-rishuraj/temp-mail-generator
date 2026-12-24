@@ -14,7 +14,6 @@ import EmailViewer from './components/EmailViewer';
 
 const STORAGE_KEY = 'temp_mail_generator_inbox_v1';
 const POLL_INTERVAL_MS = 4000;
-const DEFAULT_TTL_MS = 10 * 60 * 1000;
 
 function loadSavedInbox() {
   try {
@@ -48,7 +47,6 @@ export default function App() {
   const [selectedEmailId, setSelectedEmailId] = useState(null);
   const [readIds, setReadIds] = useState(() => new Set());
   const [now, setNow] = useState(() => Date.now());
-  const [ttlMs, setTtlMs] = useState(DEFAULT_TTL_MS);
   const [serverExpired, setServerExpired] = useState(false);
 
   const [isInitializing, setIsInitializing] = useState(true);
@@ -65,7 +63,7 @@ export default function App() {
   const showToast = useCallback((message, tone = 'neutral') => {
     setToast({ message, tone });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(null), 3200);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
   }, []);
 
   useEffect(() => {
@@ -91,12 +89,7 @@ export default function App() {
       setIsCreating(true);
       try {
         const fresh = await createInbox();
-        const duration = Math.max(
-          60_000,
-          new Date(fresh.expires_at).getTime() - Date.now()
-        );
         setInbox(fresh);
-        setTtlMs(duration);
         setEmails([]);
         setSelectedEmailId(null);
         setReadIds(new Set());
@@ -104,7 +97,7 @@ export default function App() {
         setNow(Date.now());
         saveInbox(fresh);
         if (!silent) {
-          showToast('New temporary address generated', 'success');
+          showToast('New address generated');
         }
       } catch (err) {
         showToast(err.message || 'Could not create temporary inbox', 'error');
@@ -145,7 +138,6 @@ export default function App() {
     [inbox, showToast]
   );
 
-  // Restore saved inbox or create a fresh one on startup
   useEffect(() => {
     let active = true;
 
@@ -178,14 +170,12 @@ export default function App() {
     };
   }, [generateNewInbox]);
 
-  // 1-second live countdown clock
   useEffect(() => {
     if (!inbox || isExpired) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [inbox, isExpired]);
 
-  // Poll for incoming emails while inbox is active
   useEffect(() => {
     if (!inbox || isExpired) return;
     const timer = setInterval(() => {
@@ -210,15 +200,10 @@ export default function App() {
     try {
       const updated = await extendInbox(inbox.id, inbox.token);
       const nextInbox = { ...inbox, expires_at: updated.expires_at };
-      const duration = Math.max(
-        60_000,
-        new Date(updated.expires_at).getTime() - Date.now()
-      );
       setInbox(nextInbox);
-      setTtlMs(duration);
       setNow(Date.now());
       saveInbox(nextInbox);
-      showToast('Inbox expiration timer reset', 'success');
+      showToast('Timer reset');
     } catch (err) {
       if (err.status === 404 || err.status === 410) {
         setServerExpired(true);
@@ -236,7 +221,7 @@ export default function App() {
     try {
       await deleteInbox(inbox.id, inbox.token);
       saveInbox(null);
-      showToast('Inbox deleted. Generating a fresh address…', 'neutral');
+      showToast('Inbox deleted');
       await generateNewInbox({ silent: true });
     } catch (err) {
       showToast(err.message || 'Could not delete inbox', 'error');
@@ -254,7 +239,7 @@ export default function App() {
       if (selectedEmailId === emailId) {
         setSelectedEmailId(null);
       }
-      showToast('Email deleted', 'neutral');
+      showToast('Email deleted');
     } catch (err) {
       showToast(err.message || 'Could not delete email', 'error');
     } finally {
@@ -267,8 +252,7 @@ export default function App() {
     setIsSendingTest(true);
     try {
       await sendTestEmail(inbox.id, inbox.token);
-      showToast('Test email sent via local SMTP server!', 'success');
-      // Give SMTP + Supabase a brief moment, then refresh immediately
+      showToast('Test email sent');
       setTimeout(() => refreshEmails(inbox, { silent: true }), 450);
     } catch (err) {
       showToast(err.message || 'Could not send test email', 'error');
@@ -278,31 +262,29 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      <Header isExpired={isExpired} isLoading={isInitializing} />
+    <div className="flex min-h-screen flex-col bg-white text-black">
+      <Header />
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-4 py-6">
         <AddressCard
           inbox={inbox}
           remainingMs={remainingMs}
-          ttlMs={ttlMs}
           isExpired={isExpired}
           isCreating={isCreating || isInitializing}
           isExtending={isExtending}
           isDeleting={isDeleting}
           isSendingTest={isSendingTest}
-          onCopy={() => showToast('Email address copied to clipboard', 'success')}
+          onCopy={() => showToast('Copied to clipboard')}
           onExtend={handleExtend}
           onCreateNew={() => generateNewInbox()}
           onDelete={handleDeleteInbox}
           onSendTest={handleSendTest}
         />
 
-        {/* Responsive Inbox + Viewer Split */}
-        <section className="grid flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="grid flex-1 grid-cols-1 overflow-hidden rounded border border-neutral-300 bg-white md:grid-cols-12 md:divide-x md:divide-neutral-300">
           <div
-            className={`lg:col-span-5 ${
-              selectedEmail ? 'hidden lg:block' : 'block'
+            className={`md:col-span-5 ${
+              selectedEmail ? 'hidden md:block' : 'block'
             }`}
           >
             <EmailList
@@ -317,8 +299,8 @@ export default function App() {
           </div>
 
           <div
-            className={`lg:col-span-7 ${
-              selectedEmail ? 'block' : 'hidden lg:block'
+            className={`md:col-span-7 ${
+              selectedEmail ? 'block' : 'hidden md:block'
             }`}
           >
             <EmailViewer
@@ -331,20 +313,13 @@ export default function App() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200/70 bg-white/60 py-4 text-center text-xs text-slate-500">
-        Temp-Mail Generator · Temporary emails auto-expire and are permanently purged.
-      </footer>
-
-      {/* Toast Notification */}
       {toast && (
         <div
           role="status"
-          className={`fixed right-4 bottom-4 z-50 rounded-xl px-4 py-2.5 text-xs font-medium shadow-lg transition-all ${
+          className={`fixed right-4 bottom-4 z-50 rounded border px-3.5 py-2 text-xs ${
             toast.tone === 'error'
-              ? 'bg-rose-600 text-white'
-              : toast.tone === 'success'
-                ? 'bg-slate-900 text-white'
-                : 'border border-slate-200 bg-white text-slate-800'
+              ? 'border-black bg-white text-black'
+              : 'border-black bg-black text-white'
           }`}
         >
           {toast.message}
