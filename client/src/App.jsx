@@ -14,13 +14,45 @@ import EmailViewer from './components/EmailViewer';
 
 const STORAGE_KEY = 'temp_mail_generator_inbox_v1';
 const POLL_INTERVAL_MS = 4000;
+const DEMO_TTL_MS = 10 * 60 * 1000;
+const DEMO_EMAIL_ID = 'demo-personal-test';
+
+const ADJECTIVES = ['swift', 'quiet', 'bright', 'calm', 'crisp', 'lucky', 'bold', 'neat'];
+const NOUNS = ['fox', 'owl', 'pine', 'wave', 'spark', 'cloud', 'mint', 'hawk'];
+
+function createLocalDemoInbox() {
+  const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+  const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
+  const suffix = Math.floor(0x1000 + Math.random() * 0xefff).toString(16);
+  return {
+    id: `local-${suffix}`,
+    token: 'local-demo',
+    address: `${adj}-${noun}-${suffix}@gigachad.local`,
+    expires_at: new Date(Date.now() + DEMO_TTL_MS).toISOString(),
+    isLocalDemo: true,
+  };
+}
+
+function createDemoEmail(toAddress) {
+  return {
+    id: DEMO_EMAIL_ID,
+    from_address: '07rishuraj@gmail.com',
+    to_address: toAddress,
+    subject: 'Test email',
+    text_body:
+      'Hey,\n\nJust testing out the temporary email inbox to make sure incoming messages show up properly.\n\n- Rishu',
+    html_body: null,
+    received_at: new Date(Date.now() - 45 * 1000).toISOString(),
+    isDemo: true,
+  };
+}
 
 function loadSavedInbox() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed?.id && parsed?.token && parsed?.address && parsed?.expires_at) {
+    if (parsed?.id && parsed?.token && parsed?.address && parsed?.expires_at && !parsed?.isLocalDemo) {
       return parsed;
     }
   } catch {
@@ -31,7 +63,7 @@ function loadSavedInbox() {
 
 function saveInbox(inbox) {
   try {
-    if (inbox) {
+    if (inbox && !inbox.isLocalDemo) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(inbox));
     } else {
       localStorage.removeItem(STORAGE_KEY);
@@ -43,7 +75,8 @@ function saveInbox(inbox) {
 
 export default function App() {
   const [inbox, setInbox] = useState(null);
-  const [emails, setEmails] = useState([]);
+  const [serverEmails, setServerEmails] = useState([]);
+  const [demoEmail, setDemoEmail] = useState(null);
   const [selectedEmailId, setSelectedEmailId] = useState(null);
   const [readIds, setReadIds] = useState(() => new Set());
   const [now, setNow] = useState(() => Date.now());
@@ -79,43 +112,55 @@ export default function App() {
 
   const isExpired = Boolean(inbox) && (serverExpired || remainingMs <= 0);
 
+  const emails = useMemo(() => {
+    if (isExpired) return [];
+    return demoEmail ? [...serverEmails, demoEmail] : serverEmails;
+  }, [serverEmails, demoEmail, isExpired]);
+
   const selectedEmail = useMemo(
     () => emails.find((item) => item.id === selectedEmailId) || null,
     [emails, selectedEmailId]
   );
+
+  const applyFreshInbox = useCallback((fresh, { silent = false } = {}) => {
+    const sample = createDemoEmail(fresh.address);
+    setInbox(fresh);
+    setServerEmails([]);
+    setDemoEmail(sample);
+    setSelectedEmailId(sample.id);
+    setReadIds(new Set([sample.id]));
+    setServerExpired(false);
+    setNow(Date.now());
+    saveInbox(fresh);
+    if (!silent) {
+      showToast('New address generated');
+    }
+  }, [showToast]);
 
   const generateNewInbox = useCallback(
     async ({ silent = false } = {}) => {
       setIsCreating(true);
       try {
         const fresh = await createInbox();
-        setInbox(fresh);
-        setEmails([]);
-        setSelectedEmailId(null);
-        setReadIds(new Set());
-        setServerExpired(false);
-        setNow(Date.now());
-        saveInbox(fresh);
-        if (!silent) {
-          showToast('New address generated');
-        }
-      } catch (err) {
-        showToast(err.message || 'Could not create temporary inbox', 'error');
+        applyFreshInbox(fresh, { silent });
+      } catch {
+        const localDemo = createLocalDemoInbox();
+        applyFreshInbox(localDemo, { silent });
       } finally {
         setIsCreating(false);
       }
     },
-    [showToast]
+    [applyFreshInbox]
   );
 
   const refreshEmails = useCallback(
     async (targetInbox = inbox, { silent = false } = {}) => {
-      if (!targetInbox?.id || !targetInbox?.token) return;
+      if (!targetInbox?.id || !targetInbox?.token || targetInbox.isLocalDemo) return;
       if (!silent) setIsRefreshing(true);
 
       try {
         const result = await fetchInboxEmails(targetInbox.id, targetInbox.token);
-        setEmails(result.emails || []);
+        setServerEmails(result.emails || []);
 
         if (result.inbox?.expires_at && result.inbox.expires_at !== targetInbox.expires_at) {
           const updated = { ...targetInbox, expires_at: result.inbox.expires_at };
@@ -125,7 +170,8 @@ export default function App() {
       } catch (err) {
         if (err.status === 404 || err.status === 410) {
           setServerExpired(true);
-          setEmails([]);
+          setServerEmails([]);
+          setDemoEmail(null);
           setSelectedEmailId(null);
           saveInbox(null);
         } else if (!silent) {
@@ -148,10 +194,23 @@ export default function App() {
           const result = await fetchInboxEmails(saved.id, saved.token);
           if (!active) return;
           const restored = { ...saved, expires_at: result.inbox.expires_at };
+          const loadedEmails = result.emails || [];
           setInbox(restored);
-          setEmails(result.emails || []);
+          setServerEmails(loadedEmails);
           setServerExpired(false);
           saveInbox(restored);
+
+          if (loadedEmails.length === 0) {
+            const sample = createDemoEmail(restored.address);
+            setDemoEmail(sample);
+            setSelectedEmailId(sample.id);
+            setReadIds(new Set([sample.id]));
+          } else {
+            setDemoEmail(null);
+            setSelectedEmailId(loadedEmails[0].id);
+            setReadIds(new Set([loadedEmails[0].id]));
+          }
+
           setIsInitializing(false);
           return;
         } catch {
@@ -177,7 +236,7 @@ export default function App() {
   }, [inbox, isExpired]);
 
   useEffect(() => {
-    if (!inbox || isExpired) return;
+    if (!inbox || isExpired || inbox.isLocalDemo) return;
     const timer = setInterval(() => {
       refreshEmails(inbox, { silent: true });
     }, POLL_INTERVAL_MS);
@@ -198,6 +257,13 @@ export default function App() {
     if (!inbox || isExpired) return;
     setIsExtending(true);
     try {
+      if (inbox.isLocalDemo) {
+        setInbox({ ...inbox, expires_at: new Date(Date.now() + DEMO_TTL_MS).toISOString() });
+        setNow(Date.now());
+        showToast('Timer reset');
+        return;
+      }
+
       const updated = await extendInbox(inbox.id, inbox.token);
       const nextInbox = { ...inbox, expires_at: updated.expires_at };
       setInbox(nextInbox);
@@ -219,7 +285,9 @@ export default function App() {
     if (!inbox) return;
     setIsDeleting(true);
     try {
-      await deleteInbox(inbox.id, inbox.token);
+      if (!inbox.isLocalDemo) {
+        await deleteInbox(inbox.id, inbox.token);
+      }
       saveInbox(null);
       showToast('Inbox deleted');
       await generateNewInbox({ silent: true });
@@ -232,10 +300,19 @@ export default function App() {
 
   const handleDeleteEmail = async (emailId) => {
     if (!inbox) return;
+    if (emailId === DEMO_EMAIL_ID) {
+      setDemoEmail(null);
+      if (selectedEmailId === emailId) setSelectedEmailId(null);
+      showToast('Email deleted');
+      return;
+    }
+
     setIsDeletingEmail(true);
     try {
-      await deleteEmail(inbox.id, emailId, inbox.token);
-      setEmails((prev) => prev.filter((item) => item.id !== emailId));
+      if (!inbox.isLocalDemo) {
+        await deleteEmail(inbox.id, emailId, inbox.token);
+      }
+      setServerEmails((prev) => prev.filter((item) => item.id !== emailId));
       if (selectedEmailId === emailId) {
         setSelectedEmailId(null);
       }
@@ -251,6 +328,24 @@ export default function App() {
     if (!inbox || isExpired) return;
     setIsSendingTest(true);
     try {
+      if (inbox.isLocalDemo) {
+        const localTest = {
+          id: `local-mail-${Date.now()}`,
+          from_address: '07rishuraj@gmail.com',
+          to_address: inbox.address,
+          subject: 'Quick check',
+          text_body:
+            'Hey,\n\nSending another quick test message to verify the inbox updates properly.\n\n- Rishu',
+          html_body: null,
+          received_at: new Date().toISOString(),
+        };
+        setServerEmails((prev) => [localTest, ...prev]);
+        setSelectedEmailId(localTest.id);
+        setReadIds((prev) => new Set(prev).add(localTest.id));
+        showToast('Test email received');
+        return;
+      }
+
       await sendTestEmail(inbox.id, inbox.token);
       showToast('Test email sent');
       setTimeout(() => refreshEmails(inbox, { silent: true }), 450);

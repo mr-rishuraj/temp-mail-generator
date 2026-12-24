@@ -55,68 +55,12 @@ async function getAuthorizedInbox(id, token) {
 }
 
 function buildSampleEmail(toAddress) {
-  const code = Math.floor(100000 + Math.random() * 900000);
-  const templates = [
-    {
-      from: '"Acme Security" <noreply@acme.example>',
-      subject: `Your verification code is ${code}`,
-      text: `Hi there,\n\nYour one-time verification code is ${code}.\nIt expires in 10 minutes.\n\nIf you didn't request this, you can safely ignore this message.`,
-      html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
-          <h2 style="margin: 0 0 12px; font-size: 20px;">Verify your sign-in</h2>
-          <p style="margin: 0 0 16px; color: #475569; line-height: 1.6;">
-            Enter the 6-digit code below to confirm your temporary email address <strong>${toAddress}</strong>:
-          </p>
-          <div style="background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px; text-align: center; margin-bottom: 18px;">
-            <span style="font-family: ui-monospace, monospace; font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #0f172a;">${code}</span>
-          </div>
-          <p style="margin: 0; font-size: 13px; color: #64748b;">This code is valid for 10 minutes.</p>
-        </div>
-      `,
-    },
-    {
-      from: '"CloudPulse Team" <hello@cloudpulse.example>',
-      subject: 'Welcome to CloudPulse — confirm your trial',
-      text: `Welcome aboard!\n\nThanks for trying CloudPulse with ${toAddress}.\nYour 14-day sandbox is ready to explore.`,
-      html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
-          <h2 style="margin: 0 0 10px; font-size: 20px;">Welcome to CloudPulse</h2>
-          <p style="margin: 0 0 16px; color: #475569; line-height: 1.6;">
-            Thanks for signing up with <strong>${toAddress}</strong>. Your temporary sandbox environment is provisioned and ready.
-          </p>
-          <ul style="padding-left: 20px; color: #334155; line-height: 1.7; margin-bottom: 18px;">
-            <li>Instant disposable inbox testing</li>
-            <li>Zero spam on your personal email</li>
-            <li>Automatic cleanup after expiration</li>
-          </ul>
-          <a href="https://example.com" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 14px;">
-            Open Dashboard
-          </a>
-        </div>
-      `,
-    },
-    {
-      from: '"GitForge Alerts" <notifications@gitforge.example>',
-      subject: '[Action Required] New login detected',
-      text: `We noticed a new sign-in for ${toAddress} from macOS Chrome.\nReference ID: #${code}.\nIf this was you, no action is needed.`,
-      html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #0f172a;">
-          <div style="background: #fef3c7; border: 1px solid #fde68a; color: #92400e; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 16px;">
-            Security Notification · Ref #${code}
-          </div>
-          <h2 style="margin: 0 0 10px; font-size: 19px;">New login detected</h2>
-          <p style="margin: 0 0 12px; color: #475569; line-height: 1.6;">
-            A new session was started for <strong>${toAddress}</strong> on macOS (Chrome).
-          </p>
-          <p style="margin: 0; font-size: 13px; color: #64748b;">
-            If this was you, you can safely dismiss this alert.
-          </p>
-        </div>
-      `,
-    },
-  ];
-
-  return templates[Math.floor(Math.random() * templates.length)];
+  return {
+    from: '07rishuraj@gmail.com',
+    subject: 'Test email',
+    text: `Hey,\n\nJust testing out the temporary email inbox (${toAddress}) to make sure incoming messages show up properly.\n\n- Rishu`,
+    html: null,
+  };
 }
 
 // 1. Create a new temporary inbox
@@ -207,7 +151,7 @@ router.post('/:id/test-email', testEmailLimiter, async (req, res) => {
       to: auth.inbox.address,
       subject: sample.subject,
       text: sample.text,
-      html: sample.html,
+      ...(sample.html ? { html: sample.html } : {}),
     });
 
     res.status(201).json({ sent: true, messageId: info.messageId, subject: sample.subject });
