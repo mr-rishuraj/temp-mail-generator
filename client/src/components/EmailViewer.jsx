@@ -36,14 +36,15 @@ function buildSandboxedHtml(rawHtml) {
 export default function EmailViewer({ email, onBack, onDeleteEmail, isDeletingEmail }) {
   const [viewMode, setViewMode] = useState('html');
 
-  const hasHtml = Boolean(email?.html_body);
+  const htmlBody = email?.html_body || '';
+  const hasHtml = Boolean(htmlBody);
   const hasText = Boolean(email?.text_body);
   const activeMode = viewMode === 'html' && hasHtml ? 'html' : hasText ? 'text' : 'html';
 
   const safeHtmlDoc = useMemo(() => {
-    if (!email?.html_body) return '';
-    return buildSandboxedHtml(email.html_body);
-  }, [email?.html_body]);
+    if (!htmlBody) return '';
+    return buildSandboxedHtml(htmlBody);
+  }, [htmlBody]);
 
   if (!email) {
     return (
